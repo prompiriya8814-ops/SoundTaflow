@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soundtaflow</title>
+<meta name="claude:search" content="ทัวร์เมือง 3 มิติสำหรับเรียนฟิสิกส์เรื่องคลื่นเสียง กดหมุดเพื่อดูกิจกรรมของคนในเมือง ได้แก่ เสียงก้อง การเลี้ยวเบน บีตส์ ความเข้มเสียง การสั่นพ้อง และดอปเปลอร์ พร้อมสูตรคำนวณสด">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a1230;--panel:#121d45;--ink:#eef2ff;--dim:#a8b4dc;--hi:#56d4ff;--or:#ffab52;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:300 15px/1.6 Prompt,sans-serif;display:grid;grid-template-columns:1fr 340px;grid-template-rows:auto 1fr}
+nav{grid-column:1/-1;display:flex;gap:6px;overflow-x:auto;padding:8px}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid #2b3b7a;border-radius:20px;padding:4px 14px;white-space:nowrap;cursor:pointer}
+button.on{background:var(--hi);color:#06102b;font-weight:500}
+#view{position:relative;min-height:0;min-width:0;overflow:hidden}canvas{display:block}
+#bar{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}
+aside{background:var(--panel);overflow:auto;padding:16px}
+h1{font-size:21px;font-weight:600;margin:0 0 6px}p{margin:6px 0;color:var(--dim)}
+.f{font-size:18px;color:var(--hi);font-weight:500;margin:10px 0}
+label{display:block;margin:10px 0 0}input[type=range]{width:100%;accent-color:var(--or)}
+#out{border-left:3px solid var(--or);padding-left:10px;margin-top:12px;white-space:pre-line}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:auto 55% 1fr}}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="view"><div id="bar"><button id="play">หยุดชั่วคราว</button><button id="reset">รีเซ็ตมุมกล้อง</button></div></main>
+<aside id="side"></aside>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $=id=>document.getElementById(id), V=343, view=$('view'), T=THREE;
+const scene=new T.Scene();const sky=document.createElement('canvas');sky.width=2;sky.height=256;{const q=sky.getContext('2d'),gr=q.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#0b1540');gr.addColorStop(.55,'#41528f');gr.addColorStop(1,'#e8956b');q.fillStyle=gr;q.fillRect(0,0,2,256)}scene.background=new T.CanvasTexture(sky);scene.fog=new T.Fog('#8b86a8',130,430);
+const cam=new T.PerspectiveCamera(50,1,.5,700), ren=new T.WebGLRenderer({antialias:true});ren.shadowMap.type=T.PCFSoftShadowMap;
+ren.setPixelRatio(Math.min(devicePixelRatio,2));view.prepend(ren.domElement);
+const ctl=new T.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;
+scene.add(new T.HemisphereLight(0xbcd0ff,0x3a3040,.75));
+const sun=new T.DirectionalLight(0xffc08a,.9);sun.position.set(-60,55,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-90,right:90,top:90,bottom:-90,far:220});scene.add(sun);ren.shadowMap.enabled=true;sun.shadow.bias=-.0004;
+const mat=(c,o=1)=>new T.MeshLambertMaterial({color:c,transparent:o<1,opacity:o});
+function mesh(g,c,x,y,z,p=scene,o=1){const m=new T.Mesh(g,mat(c,o));m.position.set(x,y,z);p.add(m);return m}
+const box=(w,h,d,c,x,y,z,p,o)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,p,o);
+function person(p,x,z,c=0xffab52){const g=new T.Group();g.position.set(x,0,z);p.add(g);for(const s of[-1,1]){box(.28,.9,.32,0x2d3550,s*.2,.45,0,g);box(.2,.85,.24,c,s*.55,1.35,0,g).rotation.z=s*.15}box(.8,.95,.45,c,0,1.38,0,g);mesh(new T.SphereGeometry(.34,14,14),0xe8b996,0,2.2,0,g);mesh(new T.SphereGeometry(.36,14,8,0,7,0,1.4),0x2a1c14,0,2.27,0,g);return g}
+function car(p,col){const g=new T.Group();p.add(g);box(3.6,.7,1.7,col,0,.75,0,g);box(1.9,.65,1.6,col,-.25,1.4,0,g);box(1.6,.45,1.64,0x25344f,-.25,1.42,0,g);for(const x of[-1.15,1.15])for(const z of[-.85,.85])mesh(new T.CylinderGeometry(.42,.42,.28,14),0x15171d,x,.42,z,g).rotation.x=Math.PI/2;for(const z of[-.55,.55]){box(.08,.2,.35,0xfff3b0,1.82,.85,z,g);box(.08,.2,.35,0xd9283a,-1.82,.85,z,g)}return g}
+function label(p,text,x,y,z){const c=document.createElement('canvas');c.width=512;c.height=80;const q=c.getContext('2d');q.font='500 34px Prompt,sans-serif';q.textAlign='center';q.lineWidth=8;q.strokeStyle='#06102b';q.strokeText(text,256,50);q.fillStyle='#fff';q.fillText(text,256,50);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));s.position.set(x,y,z);s.scale.set(11,1.72,1);p.add(s);return s}
+// คลื่นเสียงแสดงเป็นเส้นหน้าคลื่น
+const fields=[],SEG=96,LAYERS=[[-1,0],[0,-.08],[0,0],[0,.08],[1,0]];
+function rings(p,n,c,arc=Math.PI*2,start=0){return Array.from({length:n},()=>{const g=new T.BufferGeometry(),pos=new Float32Array(SEG*LAYERS.length*6);g.setAttribute('position',new T.BufferAttribute(pos,3));
+const l=new T.LineSegments(g,new T.LineBasicMaterial({color:c,transparent:true,depthWrite:false}));l.frustumCulled=false;p.add(l);
+const f={position:{x:0,y:1.5,z:0},rotation:{x:-1},scale:{x:0,setScalar(v){this.x=v}},material:{opacity:0},visible:false,color:l.material.color};
+fields.push(()=>{l.visible=f.visible;if(!f.visible)return;const up=f.rotation.x===0,o=f.material.opacity;let k=0;
+for(const[h,dr]of LAYERS){const r=f.scale.x+dr,pt=i=>{const t=start+arc*i/SEG,x=f.position.x+r*Math.cos(t);return up?[x,f.position.y+r*Math.sin(t),h*1.2]:[x,1.5+h,f.position.z-r*Math.sin(t)]},ok=q=>Math.abs(q[0])<=16&&Math.abs(q[2])<=14&&q[1]>=.2&&q[1]<=13.5;
+for(let i=0;i<SEG;i++){const u=pt(i),v=pt(i+1);if(ok(u)&&ok(v)){pos.set(u,k);pos.set(v,k+3);k+=6}}}
+g.setDrawRange(0,k/3);g.attributes.position.needsUpdate=true;l.material.opacity=Math.min(1,o*1.3)});
+return f})}
+function ring(m,x,z,r,a=1){m.visible=r>.05&&a>0;m.position.x=x;m.position.z=z;m.scale.setScalar(Math.max(r,.05));m.material.opacity=Math.min(1,a)}
+function line(p,n,c){const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*3),3));const l=new T.Line(g,new T.LineBasicMaterial({color:c}));l.frustumCulled=false;p.add(l);return f=>{const a=g.attributes.position;for(let i=0;i<n;i++)a.setXYZ(i,...f(i/(n-1)));a.needsUpdate=true}}
+
+// เมืองพื้นหลัง (texture วาดด้วยโค้ดทั้งหมด)
+const R=Math.random, aniso=ren.capabilities.getMaxAnisotropy();
+function paint(w,h,base,fn,rx=1,ry=1){const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d');q.fillStyle=base;q.fillRect(0,0,w,h);if(fn)fn(q,w,h);const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=aniso;return t}
+function grain(q,w,h,n,a=.12){for(let i=0;i<n;i++){q.fillStyle=R()<.5?`rgba(0,0,0,${a})`:`rgba(255,255,255,${a})`;q.fillRect(R()*w,R()*h,1+R()*2,1+R()*2)}}
+const std=(map,o={})=>new T.MeshStandardMaterial(Object.assign({map,roughness:.9,metalness:0},o));
+const env=new T.PMREMGenerator(ren).fromEquirectangular(scene.background).texture;
+const P=[...Array(6)].map((_,i)=>[Math.cos(i*Math.PI/3)*42,Math.sin(i*Math.PI/3)*42]);
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const near=(x,z,r)=>P.some(q=>Math.hypot(x-q[0],z-q[1])<r);
+const solid=m=>{m.castShadow=m.receiveShadow=true;return m};
+function put(g,m,x,y,z,p=scene){const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return solid(o)}
+const BG=(w,h,d)=>new T.BoxGeometry(w,h,d);
+{const g=put(new T.CircleGeometry(95,64),std(paint(256,256,'#4f7042',(q,w,h)=>grain(q,w,h,9000,.18),24,24)),0,-.08,0);g.rotation.x=-Math.PI/2;
+// ทะเลสาบและภูเขาในม่านหมอก
+const water=put(new T.RingGeometry(95,135,96),std(paint(128,128,'#6fa6bd',(q,w,h)=>{q.fillStyle='rgba(200,225,255,.18)';for(let i=0;i<90;i++)q.fillRect(R()*w,R()*h,6+R()*16,1)},30,30),{roughness:.3,metalness:.15,envMap:env,emissive:0x1d3a4a}),0,-.2,0);water.rotation.x=-Math.PI/2;
+// เทือกเขาจากสัญญาณรบกวนหลายชั้น: สันเขา ป่าเชิงเขา หิน และหิมะ
+const hash=(x,z)=>{const n=Math.sin(x*127.1+z*311.7)*43758.5453;return n-Math.floor(n)};
+const noise=(x,z)=>{const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v),l=(p,q,t)=>p+(q-p)*t;return l(l(hash(i,j),hash(i+1,j),a),l(hash(i,j+1),hash(i+1,j+1),a),b)};
+const ridge=(x,z)=>{let h=0,amp=.55,w=1;for(let o=0;o<5;o++){let n=1-Math.abs(noise(x,z)*2-1);n*=n;h+=n*amp*w;w=Math.min(1,n*1.6);x=x*2.1+5.3;z=z*2.1+1.7;amp*=.5}return h};
+const geo=new T.RingGeometry(132,250,320,56);geo.rotateX(-Math.PI/2);
+const at=geo.attributes.position,tint=[],C=h=>new T.Color(h),forest=C('#55775a'),shore=C('#b9ad8c'),stone=C('#6d6a68'),snow=C('#f1f4fa');
+for(let i=0;i<at.count;i++){const x=at.getX(i),z=at.getZ(i),t=Math.max(0,Math.min(1,(Math.hypot(x,z)-132)/118)),env=Math.pow(Math.sin(Math.PI*Math.min(1,t*1.1)),.8);
+const h=env*(ridge(x/48,z/48)*62+noise(x/90,z/90)*16)+noise(x/6,z/6)*1.6*env-1;at.setY(i,h);
+const n=noise(x/9,z/9)*9,c=forest.clone().lerp(stone,T.MathUtils.smoothstep(h+n,14,28)).lerp(snow,T.MathUtils.smoothstep(h+n,38,48)).multiplyScalar(.85+noise(x/3,z/3)*.3).lerp(shore,1-T.MathUtils.smoothstep(h,0,4));tint.push(c.r,c.g,c.b)}
+geo.setAttribute('color',new T.Float32BufferAttribute(tint,3));geo.computeVertexNormals();
+const range=put(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:1,emissive:0x1c2233}),0,0,0);range.castShadow=range.receiveShadow=false}
+// ผนังอาคาร 4 แบบ: ปูนมีระเบียง / อิฐ / ตึกแถว / กระจก
+function facade(k,n){const lit=[],win=[];for(let x=0;x<4;x++)for(let y=0;y<4;y++){lit.push(R()<.3);win.push([x*64+13,y*64+12])}
+const a=paint(256,256,['#c9c5bb','#9c5541','#e0cfa8','#294a66'][k],(q,w,h)=>{
+if(k===1){q.fillStyle='#c9b7a4';for(let y=0;y<h;y+=8){q.fillRect(0,y,w,1);for(let x=(y/8%2)*8;x<w;x+=16)q.fillRect(x,y,1,8)}}
+grain(q,w,h,3500,.09);
+win.forEach(([x,y],i)=>{if(k===3){const gr=q.createLinearGradient(x,y,x+55,y+55);gr.addColorStop(0,lit[i]?'#ffe3a8':'#8fb8d8');gr.addColorStop(1,lit[i]?'#d9a55c':'#1d3550');q.fillStyle=gr;q.fillRect(x-11,y-10,61,60);return}
+q.fillStyle='#f1ece0';q.fillRect(x-3,y-3,44,44);q.fillStyle=lit[i]?'#ffd98a':'#22344f';q.fillRect(x,y,38,38);q.fillStyle='rgba(255,255,255,.18)';q.beginPath();q.moveTo(x,y);q.lineTo(x+22,y);q.lineTo(x,y+30);q.fill();q.fillStyle='#f1ece0';q.fillRect(x+18,y,2,38);q.fillStyle='rgba(0,0,0,.3)';q.fillRect(x-5,y+41,48,4);
+if(k===0){q.fillStyle='#4a4f58';q.fillRect(x-8,y+28,54,3);for(let j=-8;j<46;j+=6)q.fillRect(x+j,y+28,1,15)}if(k===2){q.fillStyle='#3f7a68';q.fillRect(x-10,y,7,38);q.fillRect(x+41,y,7,38)}})},1,n);
+const e=paint(256,256,'#000',q=>{q.fillStyle='#8a6a38';win.forEach(([x,y],i)=>lit[i]&&q.fillRect(x,y,38,38))},1,n);
+return std(a,{emissive:0xffffff,emissiveMap:e,roughness:k===3?.2:.85,metalness:k===3?.5:0,envMap:k===3?env:null})}
+const walls=[0,1,2,3].map(k=>[1,2,4].map(n=>facade(k,n)));
+const roof=std(paint(128,128,'#5b5d66',(q,w,h)=>grain(q,w,h,2500,.2)));
+const shops=['#b23a48','#2a7f62','#2f5d9f','#c9862b'].map(c=>std(paint(256,64,'#3a302c',q=>{q.fillStyle=c;q.fillRect(0,0,256,16);for(let x=8;x<256;x+=62){q.fillStyle='#ffe2a6';q.fillRect(x,22,38,36);q.fillStyle='#2a2320';q.fillRect(x+18,22,2,36);q.fillStyle='#6b4a32';q.fillRect(x+42,24,14,40)}}),{emissive:0x221a10}));
+const awn=['#d9495a','#2f9c78','#3f74c4','#e0a036'].map(c=>std(paint(64,16,'#f4efe2',q=>{q.fillStyle=c;for(let x=0;x<64;x+=16)q.fillRect(x,0,8,16)},4,1)));
+const metal=std(paint(64,64,'#aab0ba',(q,w,h)=>{q.fillStyle='#868d99';for(let y=0;y<h;y+=8)q.fillRect(0,y,w,2)}),{metalness:.5,roughness:.4,envMap:env});
+const blocks=[];
+function building(x,z){const k=Math.floor(rnd()*3),h=[5,9,18][k]*(.8+rnd()*.4),w=4.5+rnd()*1.5,t=Math.floor(rnd()*4),s=walls[t][k];
+put(BG(w,h,w),[s,s,roof,roof,s,s],x,h/2,z);blocks.push([x,z,w/2+.6]);
+for(const[dx,dz,wx,wz]of[[0,w/2,w,.15],[0,-w/2,w,.15],[w/2,0,.15,w],[-w/2,0,.15,w]])put(BG(wx+.15,.45,wz+.15),roof,x+dx,h+.2,z+dz);
+put(BG(w*.3,.6,w*.25),metal,x+w*.18,h+.3,z);if(rnd()<.45)put(new T.CylinderGeometry(.7,.7,1.3,12),metal,x-w*.2,h+.75,z-w*.15);
+if(t!==3){const i=Math.floor(rnd()*4);put(BG(w+.1,1.5,w+.1),shops[i],x,.95,z);for(const d of[-1,1])put(BG(w*.9,.1,.8),awn[i],x,1.85,z+d*(w/2+.35)).rotation.x=d*.3}}
+const bark=std(paint(64,64,'#6b4a32',(q,w,h)=>{q.fillStyle='rgba(0,0,0,.3)';for(let x=0;x<w;x+=7)q.fillRect(x,0,2,h)}));
+const leaves=['#3f7d3a','#5a9444','#2f6b45'].map(c=>std(paint(128,128,c,(q,w,h)=>{for(let i=0;i<500;i++){q.fillStyle=R()<.5?'rgba(190,230,110,.35)':'rgba(10,40,15,.4)';q.beginPath();q.ellipse(R()*w,R()*h,4,2,R()*3,0,7);q.fill()}},3,2),{flatShading:true}));
+const leafG=new T.IcosahedronGeometry(1,1);
+function tree(x,z){put(new T.CylinderGeometry(.14,.22,1.6,8),bark,x,.8,z);const m=leaves[Math.floor(rnd()*3)];for(const[a,y,b,r]of[[0,2.3,0,1],[.6,1.9,.3,.65],[-.55,2,-.25,.7],[0,3,0,.6]])put(leafG,m,x+a,y,z+b).scale.setScalar(r)}
+const walk=std(paint(256,256,'#9b988f',(q,w,h)=>{grain(q,w,h,4000);q.fillStyle='rgba(50,45,40,.45)';for(let i=0;i<256;i+=32){q.fillRect(i,0,2,h);q.fillRect(0,i,w,2)}}));
+for(let x=-60;x<=60;x+=20)for(let z=-60;z<=60;z+=20){if(Math.hypot(x,z)>82)continue;for(const dx of[-3.8,3.8])for(const dz of[-3.8,3.8]){if(P.some(q=>Math.hypot(Math.max(Math.abs(x+dx-q[0])-3.8,0),Math.max(Math.abs(z+dz-q[1])-3.8,0))<21))continue;put(BG(7.6,.25,7.6),walk,x+dx,.1,z+dz).castShadow=false;if(rnd()<.14){tree(x+dx-1.5,z+dz);tree(x+dx+1.5,z+dz+1)}else{building(x+dx,z+dz);if(rnd()<.3)tree(x+dx+3.2,z+dz+3.2)}}}
+
+// ถนน ทางม้าลาย เสาไฟ
+const road=std(paint(128,128,'#34363d',(q,w,h)=>grain(q,w,h,3500,.16)),{roughness:.75}),paintY=mat(0xf2d36b),paintW=mat(0xe9e9e4),pole=std(null,{color:0x3c404c,metalness:.6}),bulb=new T.MeshBasicMaterial({color:0xfff0c0});
+const roads=[-70,-50,-30,-10,10,30,50,70];
+for(const r of roads)for(let s=-78;s<=78;s+=4)for(const[x,z,v]of[[r,s,1],[s,r,0]]){if(Math.hypot(x,z)>88||near(x,z,18.5))continue;const onRing=near(x,z,21.5)||Math.hypot(x,z)>84;put(BG(v?4.4:4,.06,v?4:4.4),road,x,v?0:.002,z).castShadow=false;
+if(!onRing){if(roads.some(c=>Math.abs(c-s)<=4&&Math.abs(c-s)>=2)){for(let j=-1.5;j<=1.5;j+=.75)put(BG(v?.4:1.4,.02,v?1.4:.4),paintW,x+(v?j:0),.05,z+(v?0:j)).castShadow=false}else if(!roads.includes(Math.round(s)))put(BG(v?.18:1.8,.02,v?1.8:.18),paintY,x,.05,z).castShadow=false}
+if(!onRing&&Math.abs(s%20)===2){const px=x+(v?2.8:0),pz=z+(v?0:2.8);put(new T.CylinderGeometry(.07,.11,3.4,8),pole,px,1.7,pz);put(new T.SphereGeometry(.26,8,8),bulb,px,3.5,pz)}}
+// ถนนวงแหวน เชื่อมถนนรอบลานกิจกรรมและรอบเมือง
+const ringRoad=std(paint(128,128,'#34363d',(q,w,h)=>grain(q,w,h,3500,.16),24,24),{roughness:.75});
+for(const[cx,cz,r]of[...P.map(p=>[p[0],p[1],18.5]),[0,0,88]]){const o=put(new T.RingGeometry(r-2.2,r+2.2,160),ringRoad,cx,r>20?.038:.042,cz);o.rotation.x=-Math.PI/2;o.castShadow=false;
+const n=Math.floor(r*6.283/4);for(let i=0;i<n;i++){const a=i/n*6.283,d=put(BG(.18,.02,1.8),paintY,cx+Math.cos(a)*r,.05,cz+Math.sin(a)*r);d.rotation.y=-a;d.castShadow=false}}
+
+// รถและคนเดินถนน
+const movers=[...Array(70)].map((_,i)=>{const walk=i>=30,r=roads[1+Math.floor(rnd()*6)],v=rnd()<.5,d=rnd()<.5?1:-1,col=[0xe8505b,0xf3f3f3,0x3f8efc,0xf7b32b,0x333a4d][i%5];let g;if(walk){g=person(scene,0,0,col);g.scale.setScalar(.6)}else{g=car(scene,col);g.scale.setScalar(.75);g.children.forEach(solid)}return{g,v,d,o:rnd()*150,speed:walk?1.2+rnd():6+rnd()*5,lane:r+d*(walk?2.8:1.1)*(v?-1:1)}});
+function life(t){movers.forEach(m=>{const s=((m.o+t*m.speed*m.d)%150+150)%150-75,x=m.v?m.lane:s,z=m.v?s:m.lane;m.g.position.set(x,0,z);m.g.rotation.y=m.v?-m.d*Math.PI/2:(m.d>0?0:Math.PI);m.g.visible=!near(x,z,18.5)})}
+
+const fx=(v,d=2)=>v.toFixed(d);
+const S=[
+{n:'การสะท้อน',place:'ตะโกนหน้าตึกสูง',why:'เด็กตะโกนในลานเมือง ได้ยินเสียงตัวเองกลับมาจากผนังตึก หลักเดียวกันใช้ในโซนาร์และการออกแบบห้องประชุม',f:'v = 2s / t',d:'s คือระยะถึงผนัง (m), t คือเวลาไปกลับ (s), v = 343 m/s และจะได้ยินเสียงก้องเมื่อ t ≥ 0.1 s',v:[['s','ระยะถึงผนัง (m)',5,60,34,1]],
+o:p=>`t = 2 × ${p.s} / 343 = ${fx(2*p.s/V,3)} s\n${2*p.s/V>=.1?'ได้ยินเป็นเสียงก้อง':'เสียงกลับเร็วเกินไป แยกเป็นเสียงก้องไม่ได้'}`,
+b:g=>{const a=person(g,0,0),w=Object.assign(box(1,12,16,0x6b7fc4,0,6,0,g),{material:walls[2][2]}),go=rings(g,1,0x56d4ff)[0],back=rings(g,1,0xffab52,Math.PI,Math.PI/2)[0];label(g,'คลื่นตกกระทบ (ฟ้า) สะท้อน (ส้ม)',0,14,0);const L=label(g,'ระยะทาง s',0,1,5);return(t,p)=>{const d=p.s/3,x=-d/2,wx=d/2;a.position.x=x;w.position.x=wx+.5;L.position.x=0;const r=t*6%(2*d);ring(go,x,0,r<d?r:0);ring(back,wx,0,r>=d?r-d:0)}}},
+{n:'การเลี้ยวเบน',place:'กำแพงกันเสียงริมถนน',why:'คนในบ้านหลังกำแพงยังได้ยินเสียงรถ เพราะคลื่นแผ่อ้อมขอบบนของกำแพง เสียงทุ้ม (λ ยาว) อ้อมได้ดีกว่าเสียงแหลม',f:'λ = v / f',d:'λ คือความยาวคลื่น (m), f คือความถี่ (Hz) ยิ่ง λ ยาวเมื่อเทียบกับสิ่งกีดขวางหรือช่องเปิด (d ≤ λ) ยิ่งเลี้ยวเบนได้ดี',v:[['f','ความถี่เสียงรถ (Hz)',60,1000,120,10]],
+o:p=>`λ = 343 / ${p.f} = ${fx(V/p.f)} m\n${V/p.f>=2?'λ ยาว เสียงอ้อมลงมาถึงบ้านได้มาก':'λ สั้น หลังกำแพงเกิดเงาเสียง ได้ยินเบาลง'}`,
+b:g=>{const auto=car(g,0xd94a5e);auto.position.x=-8;auto.rotation.y=-Math.PI/2;for(let z=-7;z<=7;z+=2.8)box(.75,5.3,.2,0x4a5270,0,2.65,z,g);mesh(new T.ConeGeometry(3,1.8,4),0x9c4636,8,3.9,0,g).rotation.y=Math.PI/4;box(.1,1.6,.9,0x5b3a26,6.45,.8,0,g);for(const z of[-1.3,1.3])box(.1,.8,.8,0xffdf9a,6.45,1.8,z,g);box(.6,5,14,0x8792b8,0,2.5,0,g);box(3,3,4,0xd7a86e,8,1.5,0,g);person(g,6,3);const a=rings(g,5,0x56d4ff),b=rings(g,5,0xffab52);[...a,...b].forEach(m=>{m.rotation.x=0});label(g,'หน้าคลื่นจากรถ',-8,7,0);label(g,'คลื่นเลี้ยวเบนที่ขอบกำแพง',4,9,0);return(t,p)=>{auto.position.z=Math.sin(t*.5)*3;const l=Math.min(V/p.f,5)*.8+1,k=Math.min(1,V/p.f/3);for(let i=0;i<5;i++){const r=(t*4+i*l)%(5*l);ring(a[i],-8,0,r<8?r:0);a[i].position.y=1;const q=(t*4+i*l)%12;ring(b[i],0,0,q,(1-q/12)*(.2+k));b[i].position.y=5}}}},
+{n:'บีตส์',place:'นักดนตรีตั้งสายกีตาร์',why:'นักดนตรีเปิดหมวกริมทางดีดสองสายพร้อมกัน ฟังจังหวะดัง-ค่อย แล้วหมุนลูกบิดจนจังหวะหายไป',f:'f_beat = |f₁ − f₂|   f_avg = (f₁ + f₂) / 2',d:'f₁ คือสายอ้างอิง 440 Hz, f₂ คือสายที่กำลังปรับ (ภาพเคลื่อนไหวถูกชะลอให้มองเห็น)',v:[['f','ความถี่สาย f₂ (Hz)',432,448,444,.5]],
+o:p=>`f_beat = |440 − ${p.f}| = ${fx(Math.abs(440-p.f),1)} Hz\nf_avg = ${fx((440+p.f)/2)} Hz\n${p.f==440?'ตั้งสายตรงแล้ว ไม่มีบีตส์':'ยังเพี้ยนอยู่ ลองหมุนเข้าหา 440'}`,
+b:g=>{person(g,-11,0,0x8d6bff);for(const[y,r]of[[1,.6],[1.7,.45]])mesh(new T.CylinderGeometry(r,r,.3,20),0xb8732e,-11,y,.5,g).rotation.x=Math.PI/2;box(.16,1.7,.14,0x5b3a26,-10.5,2.4,.55,g).rotation.z=-.5;const a=line(g,200,0x56d4ff),b=line(g,200,0xffab52),s=line(g,200,0x6dff9c);label(g,'สาย f₁',-7,8,0);label(g,'สาย f₂',-7,5.5,0);label(g,'คลื่นลัพธ์ ป่องและแฟบสลับกัน',0,3.8,0);const m=box(1,1,1,0x6dff9c,11,0,0,g);label(g,'ความดัง',11,6,0);return(t,p)=>{const df=p.f-440,w=(u,d)=>Math.sin(u*40+d*u*Math.PI*4-t*8-d*t*6);a(u=>[u*18-9,7+w(u,0)*.6,0]);b(u=>[u*18-9,4.5+w(u,df/4)*.6,0]);s(u=>[u*18-9,2+(w(u,0)+w(u,df/4))*.7,0]);const h=.2+Math.abs(Math.cos(Math.PI*df*t/4))*4;m.scale.y=h;m.position.y=h/2}}},
+{n:'ความเข้มเสียง',place:'คอนเสิร์ตในสวน',why:'คนดูหน้าเวทีได้ยินดังกว่าคนท้ายสนามมาก ผู้จัดงานใช้หลักนี้วางลำโพงและกำหนดระยะที่ปลอดภัยต่อหู',f:'I = P / 4πr²   β = 10 log₁₀(I / I₀)',d:'P คือกำลังเสียง (W), r คือระยะ (m), I₀ = 10⁻¹² W/m²',v:[['r','ระยะผู้ฟัง r (m)',1,60,10,1],['P','กำลังเสียง P (W)',1,100,20,1]],
+o:p=>{const I=p.P/(4*Math.PI*p.r*p.r),B=10*Math.log10(I/1e-12);return`I = ${I.toExponential(2)} W/m²\nβ = ${fx(B,1)} dB\n${B>=120?'ถึงขีดเจ็บหู':B>=85?'ฟังนานเสี่ยงต่อการได้ยิน':'ระดับค่อนข้างปลอดภัย'}`},
+b:g=>{box(2,1.5,8,0x4b3f8f,-10,.75,0,g);for(const z of[-4.2,4.2]){box(.25,7,.25,0x9aa0b4,-11,3.5,z,g);for(const y of[2.1,3.4])box(1.3,1.2,1.3,0x14161f,-10,y,z*.8,g)}box(.3,.3,8.7,0x9aa0b4,-11,7,0,g);for(let z=-3;z<=3;z+=2)mesh(new T.SphereGeometry(.3,10,10),[0xff5da2,0x56d4ff][(z+3)/2%2],-11,6.6,z,g).material.emissive.set(0x774466);person(g,-10,0,0xe8505b).position.y=1.5;for(let i=0;i<36;i++)person(g,-6+(i%9)*2.2,(i>17?1:-1)*(2+(i%18>8?2:0)),[0x3f8efc,0xf7b32b,0x6b8f71,0xb06ab3][i%4]).scale.setScalar(.7);const a=person(g,0,0),w=rings(g,5,0x8d6bff);['r','2r (I เหลือ 1/4)','3r (I เหลือ 1/9)'].forEach((s,i)=>{box(.15,3,.15,0xffffff,-5+i*5,1.5,-7,g);label(g,s,-5+i*5,4+i*1.6,-7)});const L=label(g,'ผู้ฟัง',0,5,4);return(t,p)=>{const x=-10+p.r/3;a.position.x=L.position.x=x;w.forEach((m,i)=>{const r=(t*5+i*4)%20;ring(m,-10,0,r,(1-r/20)*(.3+p.P/100))})}}},
+{n:'การสั่นพ้อง',place:'ขลุ่ยในโรงเรียนดนตรี',why:'นักเรียนเป่าขลุ่ย การเปิดปิดรูเปลี่ยนความยาวลำอากาศ จึงได้ตัวโน้ตต่างกันจากคลื่นนิ่งในท่อ',f:'ท่อปลายเปิด: L = nλ/2,  fₙ = nv / 2L',d:'ท่อปลายเปิด 2 ด้าน ปลายท่อเป็นปฏิบัพ (A) ส่วนบัพ (N) อยู่ด้านใน ท่อปลายปิด 1 ด้านใช้ L = (2n−1)λ/4',v:[['L','ความยาวลำอากาศ L (m)',.2,1,.6,.05],['n','ฮาร์มอนิกที่ n',1,3,1,1]],
+o:p=>`λ = 2 × ${p.L} / ${p.n} = ${fx(2*p.L/p.n)} m\nf = ${fx(p.n*V/(2*p.L),0)} Hz`,
+b:g=>{const tube=mesh(new T.CylinderGeometry(2,2,1,24,1,true),0xc79a5b,0,4,0,g,.35);for(let i=0;i<6;i++)mesh(new T.SphereGeometry(.22,10,8),0x2a1c14,2,-.3+i*.13,0,tube).scale.set(.3,.04,1);box(5,3,.3,0x2f4f43,0,5,-7,g);box(18,.3,8,0x8a6a48,0,.15,0,g);tube.rotation.z=Math.PI/2;tube.material.side=2;person(g,-13,0,0x6dff9c);const a=line(g,100,0x6dff9c),b=line(g,100,0x6dff9c);const N=[0,1,2].map(()=>label(g,'บัพ N',0,1,0));label(g,'ปฏิบัพ A อยู่ที่ปลายท่อ',0,8,0);return(t,p)=>{const len=p.L*20;tube.scale.y=len;const y=u=>Math.cos(p.n*Math.PI*u)*Math.sin(t*6)*1.7;a(u=>[(u-.5)*len,4+y(u),0]);b(u=>[(u-.5)*len,4-y(u),0]);N.forEach((s,i)=>{s.visible=i<p.n;s.position.x=((2*i+1)/(2*p.n)-.5)*len})}}},
+{n:'ดอปเปลอร์',place:'รถพยาบาลผ่านทางเท้า',why:'คนยืนรอข้ามถนนได้ยินไซเรนแหลมสูงตอนรถวิ่งเข้าหา และทุ้มลงตอนรถวิ่งออกไป',f:"f' = f_s · v / (v ∓ v_s)",d:'ผู้ฟังอยู่นิ่ง (v_L = 0) ใช้ − เมื่อรถเข้าหา ใช้ + เมื่อรถออกห่าง',v:[['s','ความเร็วรถ v_s (m/s)',0,100,30,1],['f','ความถี่ไซเรน f_s (Hz)',400,1200,700,10]],
+o:p=>`เข้าหา f' = ${fx(p.f*V/(V-p.s),0)} Hz\nออกห่าง f' = ${fx(p.f*V/(V+p.s),0)} Hz`,
+b:g=>{box(40,.1,5,0x0d1330,0,0,0,g);const amb=car(g,0xf4f4f4);box(2.4,1,1.7,0xf4f4f4,-.5,1.9,0,amb);box(3.64,.2,1.74,0xe23a4e,0,.85,0,amb);box(.5,.3,.9,0xff3b55,.4,2.55,0,amb);label(amb,'v_s →',0,4,0);person(g,0,5);label(g,'ผู้ฟัง',0,4,5);label(g,'หน้ารถ: คลื่นถี่ (ฟ้า)',9,7,-4);label(g,'หลังรถ: คลื่นห่าง (แดง)',-9,7,-4);const f=rings(g,8,0x56d4ff,Math.PI,-Math.PI/2),b=rings(g,8,0xff6b6b,Math.PI,Math.PI/2);return(t,p)=>{const c=8,u=c*p.s/V*2,x=u?(t*u+18)%36-18:0;amb.position.x=x;for(let i=0;i<8;i++){const age=(t%.3)+i*.3,sx=u?x-u*age:0,a=1-age/2.4;ring(f[i],sx,0,c*age,a);ring(b[i],sx,0,c*age,a)}}}}
+];
+
+const pins=[],par=S.map(s=>Object.fromEntries(s.v.map(v=>[v[0],v[4]])));
+const groups=S.map((s,i)=>{const g=new T.Group();g.position.set(P[i][0],0,P[i][1]);scene.add(g);s.up=s.b(g);g.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});const m=mesh(new T.ConeGeometry(1.4,3,4),0xffab52,P[i][0],14,P[i][1]);m.rotation.x=Math.PI;m.userData.i=i;pins.push(m);return g});
+
+let cur=-1,fly=null,play=true,time=0;
+const focus=new T.Mesh(new T.RingGeometry(16.8,17,96),new T.MeshBasicMaterial({color:0xff3b3b,side:2}));focus.rotation.x=-Math.PI/2;focus.visible=false;scene.add(focus);
+function go(i){cur=i;focus.visible=i>=0;if(i>=0)focus.position.set(P[i][0],.08,P[i][1]);[...$('nav').children].forEach((b,k)=>b.classList.toggle('on',k===i+1));
+const c=i<0?[0,0]:P[i];fly={p:new T.Vector3(c[0],i<0?80:14,c[1]+(i<0?95:view.clientWidth<600?44:28)),t:new T.Vector3(c[0],i<0?0:4,c[1])};
+pins.forEach((m,k)=>m.visible=k!==i);
+groups.forEach((g,k)=>g.traverse(o=>{if(o.isSprite)o.visible=k===i}));
+const E=$('side');
+if(i<0){E.innerHTML='<h1>Soundtaflow</h1><p>เสียงอยู่ในกิจกรรมของคนเมืองทุกวัน กดหมุดสีส้มหรือเลือกสถานที่เพื่อบินลงไปดู</p>'+S.map(s=>`<p><b>${s.place}</b><br>${s.n}</p>`).join('');return}
+const s=S[i];E.innerHTML=`<h1>${s.place}</h1><p>${s.why}</p><div class="f">${s.f}</div><p>${s.d}</p>`+s.v.map(([k,n,a,b,,st])=>`<label>${n}: <b id="b${k}">${par[i][k]}</b><input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${par[i][k]}"></label><label>หรือพิมพ์ค่า <input type="number" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${par[i][k]}"></label>`).join('')+'<div id="out"></div>';
+$('out').textContent=s.o(par[i]);
+E.oninput=e=>{const k=e.target.dataset.k,q=e.target;if(!k||q.value==='')return;const v=Math.min(+q.max,Math.max(+q.min,+q.value));par[i][k]=v;$('b'+k).textContent=v;E.querySelectorAll(`[data-k="${k}"]`).forEach(o=>{if(o!==q)o.value=v});$('out').textContent=s.o(par[i])};E.scrollTop=0}
+['ภาพรวมเมือง',...S.map(s=>s.n)].forEach((n,k)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>go(k-1);$('nav').append(b)});
+$('play').onclick=e=>{play=!play;e.target.textContent=play?'หยุดชั่วคราว':'เล่นต่อ'};
+$('reset').onclick=()=>go(cur);
+ctl.addEventListener('start',()=>fly=null);
+let down;ren.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+ren.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;const r=ren.domElement.getBoundingClientRect(),ray=new T.Raycaster();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:1-(e.clientY-r.top)/r.height*2},cam);const h=ray.intersectObjects(pins.filter(m=>m.visible))[0];if(h)go(h.object.userData.i)});
+new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(view);
+cam.position.set(0,120,140);go(-1);
+const clock=new T.Clock();
+(function loop(){requestAnimationFrame(loop);const d=Math.min(clock.getDelta(),.05);if(play)time+=d;
+if(fly){cam.position.lerp(fly.p,.06);ctl.target.lerp(fly.t,.06);if(cam.position.distanceTo(fly.p)<.2)fly=null}
+life(time);S.forEach((s,i)=>s.up(time,par[i]));fields.forEach(f=>f());pins.forEach((m,i)=>{m.position.y=14+Math.sin(time*2+i)*.6});
+ctl.update();ren.render(scene,cam)})();
+</script>
+<style>
+#menu{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:6vh 16px 16px;background:radial-gradient(ellipse at center,rgba(3,6,18,.45),rgba(3,6,18,.82));color:#fff;text-align:center}
+#menu[hidden]{display:none}
+body.inmenu #view{position:fixed;inset:0;z-index:10}
+body.inmenu #view>:not(canvas),body.inmenu>:not(#menu):not(#view):not(:has(#view)){visibility:hidden}
+body.inmenu nav,body.inmenu aside{visibility:hidden}
+#menu h1{font-size:clamp(40px,8vw,84px);font-weight:600;line-height:1.3;margin:0;text-shadow:0 4px 24px #000}
+#menu .list{margin:auto 0;display:flex;flex-direction:column;gap:12px;width:min(320px,100%)}
+#menu button{background:none;border:1px solid transparent;border-radius:2px;padding:9px;color:#aeb4c6;cursor:pointer}
+#menu button.sel{border-color:#fff;color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18);background:rgba(255,255,255,.06)}
+#menu p{margin:8px 0;min-height:1.6em;color:#d5d9e6}
+#menu small{color:#8d94aa}
+</style>
+<style>
+#side .more h3{font-size:16px;margin:18px 0 4px;color:#56d4ff}
+#side .more p,#side .more ol{margin:4px 0}
+#side .more ol{padding-left:20px}
+#side .more summary{cursor:pointer;color:#ffab52}
+</style>
+<script>
+{const info=[
+['เหมือนปาลูกบอลใส่กำแพงแล้วมันเด้งกลับมา เสียงต้องเดินทางไปและกลับ ระยะจึงเป็น 2 เท่า','เส้นฟ้าคือเสียงที่วิ่งไปหาผนัง เส้นส้มคือเสียงที่สะท้อนกลับ',['ตั้งระยะ 10 m แล้วอ่านค่าเวลา','ค่อย ๆ เพิ่มระยะ หาจุดที่เริ่มได้ยินเสียงก้อง (ประมาณ 17 m)'],'ได้ยินเสียงสะท้อนหลังตะโกน 0.4 s ผนังอยู่ไกลเท่าไร','s = vt / 2 = 343 × 0.4 / 2 = 68.6 m'],
+['เหมือนคลื่นน้ำที่โค้งอ้อมก้อนหิน คลื่นยาวอ้อมได้ดีกว่าคลื่นสั้น','เส้นฟ้าคือคลื่นจากรถ เส้นส้มคือคลื่นที่แผ่ต่อจากขอบบนของกำแพง',['ตั้งความถี่ 60 Hz ดูความเข้มของเส้นส้ม','เปลี่ยนเป็น 1000 Hz แล้วเปรียบเทียบ'],'ทำไมอยู่ห้องข้าง ๆ มักได้ยินเสียงเบสชัดกว่าเสียงแหลม','เสียงเบสมี λ ยาว จึงเลี้ยวเบนได้ดีกว่า และยังทะลุผนังได้ดีกว่าด้วย'],
+['เหมือนคนสองคนเดินก้าวไม่เท่ากัน บางช่วงก้าวพร้อมกัน (เสียงดัง) บางช่วงสลับกัน (เสียงค่อย)','เส้นฟ้าคือสาย f₁ เส้นส้มคือสาย f₂ เส้นเขียวคือผลรวมของทั้งสอง',['ตั้ง f₂ = 444 Hz สังเกตแท่งความดัง','หมุนเข้าหา 440 Hz จังหวะจะช้าลงจนหายไป'],'สายอ้างอิง 440 Hz ได้ยินบีตส์ 3 ครั้งต่อวินาที อีกสายมีความถี่เท่าไร','437 หรือ 443 Hz'],
+['เหมือนทาสีบนลูกโป่งที่พองขึ้น สีเท่าเดิมแต่พื้นที่กว้างขึ้น จึงจางลง','เส้นม่วงคือหน้าคลื่นจากเวที ยิ่งไกลยิ่งจาง',['ตั้ง r = 10 m จดค่า dB','เปลี่ยนเป็น 20 m ค่าจะลดลงประมาณ 6 dB','เพิ่มกำลังเสียง 2 เท่า ค่าจะเพิ่มประมาณ 3 dB'],'ที่ 5 m วัดได้ 100 dB ที่ 50 m จะได้กี่ dB (ไม่คิดเสียงสะท้อน)','ระยะเพิ่ม 10 เท่า ลดลง 20 dB เหลือ 80 dB'],
+['เหมือนไกวชิงช้า ถ้าผลักถูกจังหวะ ชิงช้าจะแกว่งแรงขึ้นเรื่อย ๆ','เส้นเขียวคือรูปคลื่นนิ่ง จุดที่ไม่ขยับคือบัพ จุดที่แกว่งมากสุดคือปฏิบัพ',['ตั้ง n = 1 แล้วลด L จาก 0.6 เป็น 0.3 m ความถี่จะเป็น 2 เท่า','เปลี่ยน n เป็น 2 และ 3 แล้วนับจำนวนบัพ'],'ท่อปลายเปิดยาว 0.5 m ความถี่มูลฐานเท่าไร','f = v / 2L = 343 / 1.0 = 343 Hz'],
+['เหมือนคนเดินไปโยนบอลไป ลูกข้างหน้าจะอยู่ชิดกัน ลูกข้างหลังจะห่างกัน','เส้นฟ้าคือหน้าคลื่นด้านหน้ารถ เส้นแดงคือด้านหลังรถ',['ตั้งความเร็ว 0 m/s เส้นจะห่างเท่ากันทุกด้าน','เพิ่มความเร็ว ดูระยะห่างของเส้นหน้าและหลังรถ'],'คนขับรถพยาบาลได้ยินไซเรนเปลี่ยนความถี่ไหม','ไม่เปลี่ยน เพราะคนขับเคลื่อนที่ไปพร้อมกับแหล่งกำเนิดเสียง']];
+const base=go;go=i=>{base(i);if(i<0)return;const[like,lines,steps,q,a]=info[i];$('side').insertAdjacentHTML('beforeend',`<div class="more"><h3>คิดง่าย ๆ</h3><p>${like}</p><h3>เส้นแต่ละสีคืออะไร</h3><p>${lines}</p><h3>ลองทำดู</h3><ol>${steps.map(x=>`<li>${x}</li>`).join('')}</ol><h3>คำถามชวนคิด</h3><p>${q}</p><details><summary>ดูคำตอบ</summary><p>${a}</p></details></div>`)}}
+</script>
+<div id="menu" role="dialog" aria-modal="true" aria-label="เมนูหลัก"><h1>Soundtaflow</h1><p class="sub">ฟังเมืองทั้งเมืองผ่านคลื่นเสียง สำรวจ 6 สถานที่ แล้วลองปรับค่าดูด้วยตัวเอง</p><div class="list"></div><p id="tip"></p><small>ปุ่มลูกศร เลือก &nbsp; Enter ยืนยัน &nbsp; Esc ย้อนกลับ / เมนู</small></div>
+<script>
+{const M=$('menu'),list=M.querySelector('.list'),others=[...document.body.children].filter(e=>e!==M&&e.tagName!=='SCRIPT');
+let items=[],sel=0,page='main';
+function pick(i){sel=(i+items.length)%items.length;items.forEach((b,k)=>b.classList.toggle('sel',k===sel));$('tip').textContent=items[sel].dataset.tip;items[sel].focus({preventScroll:true})}
+function show(name){page=name;list.innerHTML='';const back=['ย้อนกลับ','กลับสู่เมนูหลัก',()=>show('main')];
+const rows=name==='main'?[['เข้าเมือง','บินชมภาพรวมSoundtaflow',()=>enter(-1)],['เดินในเมือง','ควบคุมตัวละครเดินสำรวจเมือง มุมมองบุคคลที่สาม',()=>{enter(-1);walkStart()}],['เลือกสถานที่','ไปยังฉากทดลองที่ต้องการทันที',()=>show('places')],['วิธีเล่น','การควบคุมกล้องและการทดลอง',()=>show('help')]]
+:name==='places'?[...S.map((x,i)=>[x.place,x.n,()=>enter(i)]),back]:[back];
+items=rows.map(([t,tip,run],k)=>{const b=document.createElement('button');b.textContent=t;b.dataset.tip=tip;b.onclick=run;b.onpointerenter=()=>pick(k);b.onfocus=()=>{if(sel!==k)pick(k)};list.append(b);return b});
+if(name==='help'){const p=document.createElement('p');p.textContent='ลากเพื่อหมุน เลื่อนล้อหรือจีบนิ้วเพื่อซูม คลิกขวาลากเพื่อแพน กดหมุดสีส้มเพื่อไปยังฉาก แล้วเลื่อนแถบปรับค่าเพื่อดูคลื่นและสูตรเปลี่ยนตาม';list.prepend(p)}
+pick(0)}
+function open(){M.hidden=false;document.body.classList.add('inmenu');others.forEach(e=>e.inert=true);go(-1);ctl.autoRotate=true;ctl.autoRotateSpeed=.3;fly=null;cam.position.set(88,24,62);ctl.target.set(0,9,0);pins.forEach(m=>m.visible=false);show('main')}
+function enter(i){M.hidden=true;document.body.classList.remove('inmenu');others.forEach(e=>e.inert=false);ctl.autoRotate=false;go(i)}
+const mb=document.createElement('button');mb.textContent='เมนูหลัก';mb.onclick=open;$('reset').after(mb);
+addEventListener('keydown',e=>{if(M.hidden){if(e.key==='Escape')open();return}
+if(e.key.startsWith('Arrow')){e.preventDefault();pick(sel+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1))}else if(e.key==='Escape'&&page!=='main')show('main')});
+open()}
+</script>
+<style id="retro">
+:root{--ink:#fff8e0;--panel:#2b1d52;--hi:#ffd23f}
+nav,aside{background:#2b1d52;color:#fff8e0}
+nav{border-bottom:4px solid #fff8e0;box-shadow:0 4px 0 #120a2a}
+aside{border-left:4px solid #fff8e0;box-shadow:inset 4px 0 0 #120a2a}
+nav button,#bar button,#menu button{border-radius:0;border:3px solid #fff8e0;background:#4b33a0;color:#fff8e0;font-weight:600;box-shadow:inset -3px -3px 0 #2a1a66,inset 3px 3px 0 #7a5fd6,4px 4px 0 #120a2a;text-shadow:2px 2px 0 #120a2a}
+nav button:hover,#bar button:hover{background:#6a4cc9}
+nav button:active,#bar button:active,#menu button:active{transform:translate(4px,4px);box-shadow:none}
+nav button.on,#menu button.sel{background:#ffd23f;border-color:#fff;color:#2b1d52;text-shadow:none;box-shadow:inset -3px -3px 0 #d18f12,inset 3px 3px 0 #ffef9e,4px 4px 0 #120a2a}
+button:focus-visible,summary:focus-visible{outline:3px dashed #56d4ff;outline-offset:3px}
+aside h1,#side .more h3{color:#ffd23f;text-shadow:3px 3px 0 #120a2a}
+aside .f,#out{border:3px solid #fff8e0;border-radius:0;background:#120a2a;color:#6dff9c;padding:8px;box-shadow:4px 4px 0 #120a2a}
+aside input[type=number]{background:#120a2a;color:#fff8e0;border:3px solid #fff8e0;border-radius:0}
+aside input[type=range]{accent-color:#ffd23f}
+#menu{background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 2px,transparent 2px 4px),rgba(24,12,56,.62)}
+#menu h1{color:#ffd23f;font-weight:700;text-shadow:3px 3px 0 #e8505b,6px 6px 0 #120a2a}
+#menu .list{gap:16px}
+#menu button.sel::before{content:"▶ "}
+#menu p,#menu small{text-shadow:2px 2px 0 #120a2a;color:#fff8e0}
+</style>
+<style id="riverine">
+#menu{align-items:flex-start;text-align:left;justify-content:flex-end;padding:6vh 6vw;background:linear-gradient(200deg,rgba(255,184,92,.28),transparent 45%),linear-gradient(to top,rgba(3,38,44,.95),rgba(6,70,76,.5) 55%,rgba(6,60,72,.15));font-family:Prompt,sans-serif}
+#menu h1{color:#fff;font-weight:200;font-size:clamp(44px,9vw,112px);line-height:1.25;text-shadow:0 4px 30px rgba(0,0,0,.35);margin-top:auto}
+#menu .sub{max-width:34em;margin:4px 0 22px;color:#cdeee9;font-weight:300;text-shadow:none}
+#menu .list{margin:0;width:100%;max-width:760px;flex-direction:row;flex-wrap:wrap;gap:10px;align-items:center}
+#menu .list p{width:100%;text-shadow:none;color:#e8fbf8}
+#menu button{border-radius:99px;border:1px solid rgba(190,240,232,.4);background:rgba(10,70,76,.45);backdrop-filter:blur(12px);color:#eafffb;font-weight:400;padding:10px 24px;box-shadow:none;text-shadow:none;transition:background .25s,color .25s}
+#menu button.sel{background:#f2c46d;border-color:#f2c46d;color:#08333a;box-shadow:0 0 28px rgba(242,196,109,.35)}
+#menu button.sel::before{content:none}
+#menu button:active{transform:none}
+#menu #tip,#menu small{text-shadow:none;color:#a9d8d2}
+</style>
+<style>
+#view canvas{filter:saturate(1.45) contrast(1.06) brightness(1.06)}
+#joy{position:absolute;left:20px;bottom:110px;width:120px;height:120px;border-radius:50%;background:rgba(20,10,50,.4);border:3px solid rgba(255,255,255,.7);display:none;touch-action:none;user-select:none}
+#joy i{position:absolute;left:32px;top:32px;width:50px;height:50px;border-radius:50%;background:#ffd23f;border:3px solid #fff;pointer-events:none}
+#view.walking #joy{display:block}
+#view.walking canvas{touch-action:none;cursor:grab}
+#bar{flex-wrap:wrap;right:8px}
+#mute2{margin-top:6px}
+</style>
+<script>
+{
+// ---------- เสียง (สังเคราะห์ด้วย Web Audio) ----------
+let ac,out,bgm,fx,muted=false,nodes=[],timers=[],step=0,walking=false,fromWalk=false;
+function tone(freq,type,vol,dest,dur){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;g.gain.value=vol;o.connect(g).connect(dest);o.start();if(dur){g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);o.stop(ac.currentTime+dur)}return{o,g}}
+const hz=n=>440*Math.pow(2,(n-69)/12);
+// ซินธ์เวฟ 80s (แต่งใหม่): Am - F - C - G ที่ 100 BPM
+const chords=[[45,57,60,64],[41,53,57,60],[48,55,60,64],[43,55,59,62]],arp=[1,2,3,2,1,3,2,3];
+let echo,hiss;
+function voice(freq,type,vol,dur,cut,dest){const t=ac.currentTime,o=ac.createOscillator(),lp=ac.createBiquadFilter(),g=ac.createGain();o.type=type;o.frequency.value=freq;lp.type='lowpass';lp.frequency.setValueAtTime(cut,t);lp.frequency.exponentialRampToValueAtTime(cut/4,t+dur);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(lp).connect(g).connect(dest||bgm);o.start(t);o.stop(t+dur)}
+function noise_(vol,dur,type,f){const t=ac.currentTime,n=ac.createBufferSource(),h=ac.createBiquadFilter(),g=ac.createGain();n.buffer=hiss;h.type=type;h.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);n.connect(h).connect(g).connect(bgm);n.start(t);n.stop(t+dur)}
+function synth(i){if(!echo){hiss=ac.createBuffer(1,ac.sampleRate/2,ac.sampleRate);const a=hiss.getChannelData(0);for(let k=0;k<a.length;k++)a[k]=Math.random()*2-1;echo=ac.createDelay(1);echo.delayTime.value=.45;const fb=ac.createGain();fb.gain.value=.35;echo.connect(fb).connect(echo);echo.connect(bgm)}
+const c=chords[(i>>4)%4],b=i%16;
+if(b===0)for(const n of c.slice(1))for(const d of[.996,1.004])voice(hz(n)*d,'sawtooth',.025,2.4,1800);
+if(b%2===0)voice(hz(c[0]-(b%4?0:12)),'sawtooth',.11,.28,900);
+const n=hz(c[arp[b%8]]+12);voice(n,'square',.022,.16,3500);if(b%4===2)voice(n,'square',.02,.2,3000,echo);
+if(b%4===0){const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);g.gain.setValueAtTime(.28,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(bgm);o.start(t);o.stop(t+.25)}
+if(b%8===4)noise_(.14,.2,'bandpass',1800);if(b%2)noise_(.04,.05,'highpass',7000)}
+function start(){if(ac){ac.resume();return}ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.connect(ac.destination);bgm=ac.createGain();bgm.connect(out);fx=ac.createGain();fx.connect(out);
+setInterval(()=>{if(muted||ac.state!=='running')return;const i=step++;synth(i);if(cur===3&&play){const v=Math.max(0,Math.min(1,(10*Math.log10(par[3].P/(4*Math.PI*par[3].r**2)/1e-12)-60)/60));tone(hz([57,57,64,62,60,60,67,64][i%8]),'sawtooth',.25*v*v,fx,.2)}},150);level()}
+function level(){if(!ac)return;bgm.gain.value=cur<0?1:.12}
+addEventListener('pointerdown',start,true);addEventListener('keydown',start,true);
+function yo(v){if(muted||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance('YoYo!');u.lang='en-US';u.volume=v;u.pitch=1.3;speechSynthesis.speak(u)}
+function stop(){nodes.forEach(n=>n.o.stop());nodes=[];timers.forEach(clearTimeout);timers=[];if(window.speechSynthesis)speechSynthesis.cancel()}
+function shout(){if(cur!==0)return;if(play){yo(1);const t=2*par[0].s/V;if(t>=.1)timers.push(setTimeout(()=>yo(.35),900+t*1000))}timers.push(setTimeout(shout,4000))}
+function scene_sound(i){stop();if(!ac)return;level();const add=(f,t)=>nodes.push(tone(f,t,0,fx));
+if(i===0)shout();if(i===1)add(120,'triangle');if(i===2){add(440,'sine');add(444,'sine')}if(i===3)yo(1);if(i===4)add(440,'triangle');if(i===5)add(700,'square')}
+setInterval(()=>{if(!ac||!nodes.length)return;const p=par[cur],on=play?1:0,set=(n,f,v)=>{n.o.frequency.value=f;n.g.gain.value=v*on};
+if(cur===1)set(nodes[0],p.f,.06);
+if(cur===2){set(nodes[0],440,.12);set(nodes[1],p.f,.12)}
+if(cur===4)set(nodes[0],p.n*V/(2*p.L),.1);
+if(cur===5){const u=16*p.s/V,x=u?(time*u+18)%36-18:0,vr=p.s*x/Math.hypot(x,5);set(nodes[0],p.f*(time%1<.5?1:.8)*V/(V+vr),.07/(1+Math.abs(x)/9))}},40);
+// เสียงเครื่องยนต์: เสียงสั่นต่ำผสมเสียงยางบดถนน
+let car_;
+function makeCar(){const buf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),a=buf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;
+const src=ac.createBufferSource(),o=ac.createOscillator(),lfo=ac.createOscillator(),depth=ac.createGain(),lp=ac.createBiquadFilter(),g=ac.createGain();src.buffer=buf;src.loop=true;o.type='sawtooth';o.frequency.value=80;lfo.frequency.value=22;depth.gain.value=9;lfo.connect(depth).connect(o.frequency);lp.type='lowpass';lp.frequency.value=600;src.connect(lp);o.connect(lp);g.gain.value=0;lp.connect(g).connect(fx);src.start();o.start();lfo.start();car_={o,g}}
+setInterval(()=>{if(!ac)return;if(!car_)makeCar();let vol=0,freq=80;
+if(play){if(cur===1){vol=.3;freq=Math.max(55,par[1].f/2)}
+else if(cur===5){const p=par[5],u=16*p.s/V,cx=u?(time*u+18)%36-18:0;vol=.4/(1+Math.abs(cx)/6);freq=(60+p.s)*V/(V+p.s*cx/Math.hypot(cx,5))}
+else if(walking){const near_=Math.min(...movers.slice(0,30).filter(m=>m.g.visible).map(m=>Math.hypot(m.g.position.x-x,m.g.position.z-z)));vol=.45*Math.max(0,1-near_/20)**2}}
+car_.g.gain.setTargetAtTime(vol,ac.currentTime,.08);car_.o.frequency.setTargetAtTime(freq,ac.currentTime,.08)},60);
+function mute(){muted=!muted;if(ac)out.gain.value=muted?0:1;if(muted&&window.speechSynthesis)speechSynthesis.cancel();document.querySelectorAll('.mute').forEach(b=>b.textContent=muted?'เสียง: ปิด':'เสียง: เปิด')}
+function button(text,run,parent,cls){const b=document.createElement('button');b.textContent=text;b.className=cls||'';b.onclick=run;parent.append(b);return b}
+button('เสียง: เปิด',mute,$('bar'),'mute');button('เสียง: เปิด',mute,$('menu'),'mute').id='mute2';
+
+// ---------- โหมดเดินในเมือง ----------
+let yaw=0,pitch=0,x=10,z=10,last=performance.now(),drag;const keys=new Set();
+const joy=document.createElement('div');joy.id='joy';joy.innerHTML='<i></i>';view.append(joy);
+let jx=0,jy=0,jid=null,walkT=0,face=0;
+function stick(e){const r=joy.getBoundingClientRect();let a=(e.clientX-r.left-r.width/2)/45,b=(e.clientY-r.top-r.height/2)/45;const m=Math.max(1,Math.hypot(a,b));jx=a/m;jy=b/m;joy.firstChild.style.transform=`translate(${jx*40}px,${jy*40}px)`}
+function release(){jid=null;jx=jy=0;joy.firstChild.style.transform=''}
+joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);stick(e)};joy.onpointermove=e=>{if(e.pointerId===jid)stick(e)};joy.onpointerup=joy.onpointercancel=release;
+// ตัวละครผู้เล่น (หันหน้าไปทาง +z)
+const hero=person(scene,0,0,0xff2f6d);hero.scale.setScalar(.65);box(.6,.8,.3,0xffd23f,0,1.45,-.38,hero);for(const e of[-.12,.12])box(.07,.07,.05,0x14161f,e,2.25,.33,hero);hero.traverse(o=>{if(o.isMesh)o.castShadow=true});hero.visible=false;
+const walkBtn=button('เดินในเมือง',()=>walking?go(-1):walkStart(),$('bar'));
+function walkStop(){walking=false;hero.visible=false;release();keys.clear();view.classList.remove('walking');walkBtn.textContent='เดินในเมือง';ctl.enabled=true;ctl.enableDamping=true}
+window.walkStart=()=>{go(-1);walking=true;fly=null;x=10;z=10;yaw=0;pitch=-.15;face=Math.PI/2;hero.visible=true;ctl.enabled=false;ctl.enableDamping=false;ctl.autoRotate=false;view.classList.add('walking');walkBtn.textContent='ออกจากการเดิน'};
+const base=go;go=i=>{if(walking&&!fromWalk)walkStop();const changed=i!==cur;base(i);if(changed||i<0)scene_sound(i);level()};
+const arrows={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'TurnL',ArrowRight:'TurnR'};
+addEventListener('keydown',e=>{if(!walking||e.target.tagName==='INPUT')return;const k=arrows[e.code]||e.code;if(/^(Key[WASD]|Turn[LR]|Shift)/.test(k)){e.preventDefault();keys.add(k)}});
+addEventListener('keyup',e=>keys.delete(arrows[e.code]||e.code));addEventListener('blur',()=>keys.clear());
+ren.domElement.addEventListener('pointerdown',e=>{if(!drag)drag=[e.clientX,e.clientY,e.pointerId]});
+const lift=e=>{if(drag&&e.pointerId===drag[2])drag=null};addEventListener('pointerup',lift);addEventListener('pointercancel',lift);
+addEventListener('pointermove',e=>{if(!walking||!drag||e.pointerId!==drag[2])return;yaw+=(e.clientX-drag[0])*.006;pitch=Math.max(-.9,Math.min(.5,pitch-(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY,e.pointerId]});
+const free=(a,b)=>Math.hypot(a,b)<92&&!blocks.some(q=>Math.abs(a-q[0])<q[2]&&Math.abs(b-q[1])<q[2]);
+(function step_(now=last){requestAnimationFrame(step_);const d=Math.max(0,Math.min(.05,(now-last)/1000));last=now;if(!walking)return;
+const has=k=>keys.has(k)?1:0;yaw+=(has('TurnR')-has('TurnL'))*d*2;
+let fw=has('KeyW')-has('KeyS')-jy,side=has('KeyD')-has('KeyA')+jx;const m=Math.max(1,Math.hypot(fw,side));fw/=m;side/=m;
+const v=d*(keys.has('ShiftLeft')||keys.has('ShiftRight')?16:8),dx=Math.cos(yaw)*fw-Math.sin(yaw)*side,dz=Math.sin(yaw)*fw+Math.cos(yaw)*side,moving=Math.hypot(dx,dz)>.05;
+if(free(x+dx*v,z))x+=dx*v;if(free(x,z+dz*v))z+=dz*v;
+if(moving){const to=Math.atan2(dx,dz);face+=Math.atan2(Math.sin(to-face),Math.cos(to-face))*Math.min(1,d*12);walkT+=v*2.2}
+const swing=moving?Math.sin(walkT)*.55:0;[[0,1],[1,-1],[2,-1],[3,1]].forEach(([i,k])=>hero.children[i].rotation.x=swing*k);
+hero.position.set(x,moving?Math.abs(Math.sin(walkT))*.08:0,z);hero.rotation.y=face;
+const at=P.findIndex(q=>Math.hypot(x-q[0],z-q[1])<17);if(at!==cur){fromWalk=true;go(at);fromWalk=false}
+// กล้องตามหลัง และขยับเข้าใกล้เมื่อมีตึกบัง
+const fx_=Math.cos(yaw)*Math.cos(pitch),fy=Math.sin(pitch),fz=Math.sin(yaw)*Math.cos(pitch);let dist=1.5;while(dist<7&&free(x-fx_*(dist+.5),z-fz*(dist+.5)))dist+=.5;
+fly=null;ctl.target.set(x,2,z);cam.position.set(x-fx_*dist,Math.max(.6,2.6-fy*dist),z-fz*dist);cam.lookAt(ctl.target)})();
+}
+</script>
+</body>
+</html>
